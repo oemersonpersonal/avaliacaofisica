@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ApexFit Lab — Terminal de Avaliação Física</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Variáveis dinâmicas para identidade visual da marca (White-Label) */
+    :root {
+      --brand-bg: #0b0f17;
+      --brand-surface: #111827;
+      --brand-panel: #161f30;
+      --brand-border: #243044;
+      --brand-accent: #10b981;
+      --brand-text: #e5e7eb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      background-color: var(--brand-bg);
+      color: var(--brand-text);
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .bg-obsidian { background-color: var(--brand-bg) !important; }
+    .bg-surface { background-color: var(--brand-surface) !important; }
+    .bg-panel { background-color: var(--brand-panel) !important; }
+    .border-borderdark { border-color: var(--brand-border) !important; }
+    .brand-accent-bg { background-color: var(--brand-accent) !important; color: #0b0f17 !important; }
+    .brand-accent-text { color: var(--brand-accent) !important; }
+    .brand-accent-border { border-color: var(--brand-accent) !important; }
+
+    /* Grade postural e fio de prumo central sobreposto às fotos */
+    .postural-grid-overlay {
+      background-image:
+        linear-gradient(to right, rgba(16, 185, 129, 0.55) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(16, 185, 129, 0.55) 1px, transparent 1px);
+      background-size: 20% 10%;
+    }
+    .postural-grid-overlay::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background-color: rgba(244, 63, 94, 0.85);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--brand-bg); }
+    ::-webkit-scrollbar-thumb { background: var(--brand-border); border-radius: 4px; }
+
+    /* Regras de impressão / exportação em PDF */
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .no-print { display: none !important; }
+      #report-print-area {
+        display: block !important;
+        background: #ffffff !important;
+        color: #111827 !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      #report-print-area * {
+        color: #111827 !important;
+        border-color: #d1d5db !important;
+      }
+      #report-print-area .print-card {
+        background: #f9fafb !important;
+        border: 1px solid #d1d5db !important;
+      }
+      #report-print-area .print-header-bar {
+        background: var(--brand-accent) !important;
+      }
+      #report-print-area .print-header-bar * {
+        color: #ffffff !important;
+      }
+      .page-break-inside-avoid { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Cabeçalho Principal e Seletor de Aluno / Avaliação -->
+  <header class="no-print sticky top-0 z-40 bg-obsidian/95 backdrop-blur-md border-b border-borderdark">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg overflow-hidden shrink-0">
+          <img id="header-logo-img" src="" alt="Logotipo" class="hidden w-full h-full object-contain bg-white p-0.5" />
+          <svg id="header-logo-fallback" class="w-6 h-6 text-obsidian" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h3l2-6 4 12 3-8 2 2h4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight flex items-center gap-2">
+            <span id="header-brand-title">ApexFit Lab</span>
+            <span class="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-panel border border-borderdark brand-accent-text">Pro Local</span>
+          </h1>
+          <p class="text-[11px] sm:text-xs text-gray-400">Terminal de Avaliação Física &amp; Composição Corporal</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="switchTab('marca')" class="px-3 py-2 rounded-xl bg-panel hover:opacity-90 border border-borderdark text-xs font-semibold flex items-center gap-1.5 transition">
+          <span class="brand-accent-text">●</span>
+          <span class="hidden sm:inline">Minha Marca</span>
+        </button>
+        <button onclick="exportBackupJSON()" class="px-3 py-2 rounded-xl bg-panel hover:opacity-90 border border-borderdark text-xs font-medium transition">
+          Exportar JSON
+        </button>
+        <span id="last-backup-badge" class="px-2.5 py-1.5 rounded-xl bg-panel border border-borderdark text-[11px] text-gray-300">
+          Backup: nenhum ainda
+        </span>
+        <label class="cursor-pointer px-3 py-2 rounded-xl bg-panel hover:opacity-90 border border-borderdark text-xs font-medium transition">
+          Importar JSON
+          <input type="file" accept="application/json" class="hidden" onchange="importBackupJSON(event)" />
+        </label>
+        <button onclick="createNewStudent()" class="px-3.5 py-2 rounded-xl brand-accent-bg text-xs font-bold shadow-lg transition">
+          + Novo Aluno
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-3 flex flex-wrap items-center gap-2">
+      <select id="select-student" onchange="onSelectStudent(this.value)" class="flex-1 min-w-[160px] bg-panel border border-borderdark rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none"></select>
+      <select id="select-eval" onchange="onSelectEval(this.value)" class="bg-panel border border-borderdark rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none"></select>
+      <button onclick="createNewEvaluation()" class="px-3 py-2 rounded-xl bg-panel hover:opacity-90 border border-borderdark text-xs font-semibold brand-accent-text transition">
+        + Nova Avaliação
+      </button>
+      <button onclick="deleteCurrentEvaluation()" class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-semibold transition">
+        Excluir Data
+      </button>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+
+    <!-- Navegação por Abas -->
+    <nav class="no-print flex items-center gap-1.5 overflow-x-auto pb-2 mb-6 border-b border-borderdark">
+      <button onclick="switchTab('cadastro')" data-tab="cadastro" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">1. Aluno &amp; Anamnese</button>
+      <button onclick="switchTab('basicos')" data-tab="basicos" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">2. Básicos &amp; Risco</button>
+      <button onclick="switchTab('perimetria')" data-tab="perimetria" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">3. Perimetria</button>
+      <button onclick="switchTab('dobras')" data-tab="dobras" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">4. Dobras / Bioimpedância</button>
+      <button onclick="switchTab('metabolismo')" data-tab="metabolismo" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">5. TMB &amp; GET</button>
+      <button onclick="switchTab('fotos')" data-tab="fotos" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">6. Fotos</button>
+      <button onclick="switchTab('postural')" data-tab="postural" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">7. Análise Postural</button>
+      <button onclick="switchTab('evolucao')" data-tab="evolucao" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">8. Evolução</button>
+      <button onclick="switchTab('relatorio')" data-tab="relatorio" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">9. Relatório &amp; PDF</button>
+      <button onclick="switchTab('marca')" data-tab="marca" class="tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition">10. Minha Marca</button>
+    </nav>
+
+    <!-- ABA 1: Aluno & Anamnese -->
+    <section id="tab-cadastro" class="tab-panel no-print space-y-6">
+      <div class="bg-surface border border-borderdark rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-bold">Cadastro do Aluno &amp; Anamnese</h2>
+            <p class="text-xs text-gray-400">Os dados são salvos automaticamente no navegador.</p>
+          </div>
+          <button onclick="deleteCurrentStudent()" class="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-semibold transition">
+            Excluir Aluno
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Nome Completo</label>
+            <input id="stu-name" type="text" oninput="syncFormToState()" placeholder="Nome do aluno" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Data da Avaliação</label>
+            <input id="eval-date" type="date" onchange="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Sexo Biológico</label>
+            <select id="stu-sex" onchange="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none">
+              <option value="M">Masculino</option>
+              <option value="F">Feminino</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Idade (anos)</label>
+            <input id="stu-age" type="number" min="10" max="110" oninput="syncFormToState()" placeholder="Ex.: 28" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Objetivo Principal</label>
+            <select id="stu-goal" onchange="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none">
+              <option value="Hipertrofia">Hipertrofia</option>
+              <option value="Emagrecimento">Emagrecimento</option>
+              <option value="Recomposição Corporal">Recomposição Corporal</option>
+              <option value="Saúde & Qualidade de Vida">Saúde &amp; Qualidade de Vida</option>
+              <option value="Performance Esportiva">Performance Esportiva</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Telefone / WhatsApp</label>
+            <input id="stu-phone" type="text" oninput="syncFormToState()" placeholder="(00) 00000-0000" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Anamnese / Lesões / Restrições / Medicamentos</label>
+            <textarea id="stu-anamnesis" rows="3" oninput="syncFormToState()" placeholder="Histórico de lesões, dores articulares, doenças crônicas, cirurgias, nível de estresse, sono..." class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: Dados Básicos & Índices de Risco -->
+    <section id="tab-basicos" class="tab-panel no-print hidden space-y-6">
+      <div class="bg-surface border border-borderdark rounded-2xl p-5 sm:p-6">
+        <h2 class="text-lg font-bold mb-4">Dados Básicos &amp; Sinais Vitais</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Peso Corporal (kg)</label>
+            <input id="eval-weight" type="number" step="0.1" oninput="syncFormToState()" placeholder="Ex.: 78.5" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Estatura (cm)</label>
+            <input id="eval-height" type="number" step="0.5" oninput="syncFormToState()" placeholder="Ex.: 175" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">FC Repouso (bpm)</label>
+            <input id="eval-rhr" type="number" oninput="syncFormToState()" placeholder="Ex.: 64" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1">Pressão Arterial</label>
+            <input id="eval-bp" type="text" oninput="syncFormToState()" placeholder="Ex.: 120/80" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm focus:outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-surface border border-borderdark rounded-2xl p-5">
+          <p class="text-xs text-gray-400 font-semibold uppercase">IMC</p>
+          <p id="kpi-bmi" class="text-3xl font-extrabold mt-1 brand-accent-text">--</p>
+          <p id="kpi-bmi-class" class="text-xs text-gray-400 mt-1">Preencha peso e estatura</p>
+        </div>
+        <div class="bg-surface border border-borderdark rounded-2xl p-5">
+          <p class="text-xs text-gray-400 font-semibold uppercase">RCQ (Cintura / Quadril)</p>
+          <p id="kpi-rcq" class="text-3xl font-extrabold mt-1">--</p>
+          <p id="kpi-rcq-class" class="text-xs text-gray-400 mt-1">Preencha cintura e quadril na aba 3</p>
+        </div>
+        <div class="bg-surface border border-borderdark rounded-2xl p-5">
+          <p class="text-xs text-gray-400 font-semibold uppercase">RCE (Cintura / Estatura)</p>
+          <p id="kpi-rce" class="text-3xl font-extrabold mt-1">--</p>
+          <p id="kpi-rce-class" class="text-xs text-gray-400 mt-1">Ideal: &lt; 0,50</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: Perimetria & Assimetria -->
+    <section id="tab-perimetria" class="tab-panel no-print hidden space-y-6">
+      <div class="bg-surface border border-borderdark rounded-2xl p-5 sm:p-6">
+        <h2 class="text-lg font-bold mb-1">Perimetria / Circunferências (cm)</h2>
+        <p class="text-xs text-gray-400 mb-5">A diferença entre lado direito e esquerdo é calculada automaticamente.</p>
+
+        <h3 class="text-xs font-bold uppercase tracking-wider brand-accent-text mb-3">Tronco</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
+          <div><label class="block text-xs text-gray-400 mb-1">Tórax</label><input id="p-chest" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div><label class="block text-xs text-gray-400 mb-1">Ombro</label><input id="p-shoulder" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div><label class="block text-xs text-gray-400 mb-1">Cintura</label><input id="p-waist" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div><label class="block text-xs text-gray-400 mb-1">Abdômen</label><input id="p-abdomen" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div><label class="block text-xs text-gray-400 mb-1">Quadril</label><input id="p-hip" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+        </div>
+
+        <h3 class="text-xs font-bold uppercase tracking-wider brand-accent-text mb-3">Membros (Direito vs. Esquerdo)</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="peri-bilateral-grid"></div>
+      </div>
+    </section>
+
+    <!-- ABA 4: Dobras Cutâneas & Bioimpedância -->
+    <section id="tab-dobras" class="tab-panel no-print hidden space-y-6">
+      <div class="bg-surface border border-borderdark rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-bold">Composição Corporal</h2>
+            <p class="text-xs text-gray-400">Escolha o protocolo de dobras cutâneas ou informe dados de bioimpedância.</p>
+          </div>
+          <select id="eval-protocol" onchange="syncFormToState()" class="bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm font-semibold focus:outline-none">
+            <option value="jp7">Jackson &amp; Pollock — 7 Dobras</option>
+            <option value="jp3">Jackson &amp; Pollock — 3 Dobras</option>
+            <option value="guedes">Guedes — 3 Dobras</option>
+            <option value="petroski">Petroski — 4 Dobras</option>
+            <option value="bio">Bioimpedância (Manual)</option>
+          </select>
+        </div>
+
+        <div id="skinfolds-wrap" class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div data-sf="chest"><label class="block text-xs text-gray-300 mb-1">Peitoral (mm)</label><input id="sf-chest" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div data-sf="axillary"><label class="block text-xs text-gray-300 mb-1">Axilar Média (mm)</label><input id="sf-axillary" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div data-sf="triceps"><label class="block text-xs text-gray-300 mb-1">Tríceps (mm)</label><input id="sf-triceps" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div data-sf="subscapular"><label class="block text-xs text-gray-300 mb-1">Subescapular (mm)</label><input id="sf-subscapular" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div data-sf="abdomen"><label class="block text-xs text-gray-300 mb-1">Abdominal (mm)</label><input id="sf-abdomen" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div data-sf="suprailiac"><label class="block text-xs text-gray-300 mb-1">Supra-ilíaca (mm)</label><input id="sf-suprailiac" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div data-sf="thigh"><label class="block text-xs text-gray-300 mb-1">Coxa (mm)</label><input id="sf-thigh" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div data-sf="calf"><label class="block text-xs text-gray-300 mb-1">Panturrilha (mm)</label><input id="sf-calf" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+        </div>
+
+        <div id="bio-wrap" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+          <div><label class="block text-xs text-gray-300 mb-1">% de Gordura (Bioimpedância)</label><input id="bio-bf" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div><label class="block text-xs text-gray-300 mb-1">Massa Magra (kg - opcional)</label><input id="bio-lbm" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+          <div><label class="block text-xs text-gray-300 mb-1">Gordura Visceral (nível)</label><input id="bio-visceral" type="number" step="1" oninput="syncFormToState()" class="w-full bg-panel border border-borderdark rounded-xl px-3 py-2 text-sm" /></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-surface border border-borderdark rounded-2xl p-4">
+          <p class="text-xs text-gray-400 font-semibold">% de Gordura</p>
+          <p id="kpi-bf" class="text-2xl sm:text-3xl font-extrabold mt-1 brand-accent-text">--</p>
+        </div>
+        <div class="bg-surface border border-borderdark rounded-2xl p-4">
+          <p class="text-xs text-gray-400 font-semibold">Massa Gorda</p>
+          <p id="kpi-fm" class="text-2xl sm:text-3xl font-extrabold mt-1">--</p>
+        </div>
+        <div class="bg-surface border border-borderdark rounded-2xl p-4">
+          <p class="text-xs text-gray-400 font-semibold">Massa Magra</p>
+          <p id="kpi-lbm" class="text-2xl sm:text-3xl font-extrabold mt-1">--</p>
+        </div>
+        <div class="bg-surface border border-borderdark rounded-2xl p-4">
+          <p class="text-xs text-gray-400 font-semibold">Soma das Dobras</p>
+          <p id="kpi-sum-sf" class="text-2xl sm:text-3xl font-extrabold mt-1">--</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 5: Metabolismo (TMB & GET) -->
+    <section id="tab-metabolismo" class="tab-panel no-print hidden space-y-6">
+      <div class="bg-surface border border-borderdark rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-bold">Taxa Metabólica Basal (TMB) &amp; Gasto Energético Total (GET)</h2>
+            <p class="text-xs text-gray-400">Calculado automaticamente com base nos dados cadastrais e composição corporal.</p>
+          </div>
+          <select id="meta-activity" onchange="syncFormToState()" class="bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm font-semibold">
+            <option value="1.2">Sedentário (1.20)</option>
+            <option value="1.375">Leve — 1 a 3x/sem (1.375)</option>
+            <option value="1.55">Moderado — 3 a 5x/sem (1.55)</option>
+            <option value="1.725">Intenso — 6 a 7x/sem (1.725)</option>
+            <option value="1.9">Atleta / Muito Intenso (1.90)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-panel border border-borderdark rounded-2xl p-4">
+            <p class="text-xs text-gray-400">TMB (Mifflin-St Jeor)</p>
+            <p id="kpi-tmb-mifflin" class="text-2xl font-extrabold mt-1 brand-accent-text">--</p>
+          </div>
+          <div class="bg-panel border border-borderdark rounded-2xl p-4">
+            <p class="text-xs text-gray-400">GET (Mifflin-St Jeor)</p>
+            <p id="kpi-get-mifflin" class="text-2xl font-extrabold mt-1">--</p>
+          </div>
+          <div class="bg-panel border border-borderdark rounded-2xl p-4">
+            <p class="text-xs text-gray-400">TMB (Katch-McArdle)</p>
+            <p id="kpi-tmb-katch" class="text-2xl font-extrabold mt-1 brand-accent-text">--</p>
+          </div>
+          <div class="bg-panel border border-borderdark rounded-2xl p-4">
+            <p class="text-xs text-gray-400">GET (Katch-McArdle)</p>
+            <p id="kpi-get-katch" class="text-2xl font-extrabold mt-1">--</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 6: Fotos da Avaliação -->
+    <section id="tab-fotos" class="tab-panel no-print hidden space-y-6">
+      <div class="bg-surface border border-borderdark rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-bold">Fotos da Avaliação</h2>
+            <p class="text-xs text-gray-400">As imagens são comprimidas automaticamente antes de salvar no navegador.</p>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-semibold bg-panel border border-borderdark px-3 py-2 rounded-xl cursor-pointer">
+            <input type="checkbox" id="toggle-postural-grid" onchange="renderPhotosTab()" class="accent-emerald-500 w-4 h-4" />
+            Sobrepor Grade Postural / Fio de Prumo
+          </label>
+        </div>
+        <div id="photos-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
+      </div>
+
+      <div class="bg-surface border border-borderdark rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-base font-bold">Comparar Antes vs. Depois</h3>
+            <p class="text-xs text-gray-400">Escolha duas datas e a vista para comparar lado a lado.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="compare-date-a" onchange="renderPhotoComparison()" class="bg-panel border border-borderdark rounded-xl px-3 py-1.5 text-xs"></select>
+            <span class="text-xs text-gray-400">vs.</span>
+            <select id="compare-date-b" onchange="renderPhotoComparison()" class="bg-panel border border-borderdark rounded-xl px-3 py-1.5 text-xs"></select>
+            <select id="compare-view" onchange="renderPhotoComparison()" class="bg-panel border border-borderdark rounded-xl px-3 py-1.5 text-xs">
+              <option value="front">Frente</option>
+              <option value="back">Costas</option>
+              <option value="right">Perfil Direito</option>
+              <option value="left">Perfil Esquerdo</option>
+              <option value="extra">Extra</option>
+            </select>
+          </div>
+        </div>
+        <div id="compare-result" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ABA 7: Análise Postural -->
+    <section id="tab-postural" class="tab-panel no-print hidden space-y-6">
+      <div class="bg-surface border border-borderdark rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-bold">Análise Postural Completa</h2>
+            <p class="text-xs text-gray-400">Os desvios marcados entram automaticamente no relatório PDF e no resumo para WhatsApp.</p>
+          </div>
+          <span id="postural-deviations-count" class="text-xs font-semibold px-3 py-1 rounded-full bg-panel border border-borderdark">0 desvios</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="bg-panel border border-borderdark rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-bold brand-accent-text uppercase tracking-wider">Vista Anterior</h3>
+            <div><label class="block text-xs text-gray-400 mb-1">Cabeça</label><select id="pos-ant-head" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Alinhada">Alinhada</option><option value="Inclinada D">Inclinada D</option><option value="Inclinada E">Inclinada E</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Ombros</label><select id="pos-ant-shoulders" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Alinhados">Alinhados</option><option value="Elevado D">Elevado D</option><option value="Elevado E">Elevado E</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Joelhos</label><select id="pos-ant-knees" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Neutro">Neutro</option><option value="Valgo">Valgo</option><option value="Varo">Varo</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Pés</label><select id="pos-ant-feet" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Neutro">Neutro</option><option value="Pronado">Pronado</option><option value="Supinado">Supinado</option></select></div>
+          </div>
+
+          <div class="bg-panel border border-borderdark rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-bold brand-accent-text uppercase tracking-wider">Vista Posterior</h3>
+            <div><label class="block text-xs text-gray-400 mb-1">Escápulas</label><select id="pos-post-scapula" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Alinhadas">Alinhadas</option><option value="Alada">Alada</option><option value="Elevada">Elevada</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Coluna</label><select id="pos-post-spine" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Alinhada">Alinhada</option><option value="Escoliose em C">Escoliose em C</option><option value="Escoliose em S">Escoliose em S</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Pelve / Quadril</label><select id="pos-post-pelvis" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Nivelada">Nivelada</option><option value="Desnivelada D">Desnivelada D</option><option value="Desnivelada E">Desnivelada E</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Calcâneo</label><select id="pos-post-calcaneus" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Neutro">Neutro</option><option value="Valgo">Valgo</option><option value="Varo">Varo</option></select></div>
+          </div>
+
+          <div class="bg-panel border border-borderdark rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-bold brand-accent-text uppercase tracking-wider">Vista Lateral</h3>
+            <div><label class="block text-xs text-gray-400 mb-1">Cabeça</label><select id="pos-lat-head" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Alinhada">Alinhada</option><option value="Anteriorizada">Anteriorizada</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Ombros</label><select id="pos-lat-shoulders" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Alinhados">Alinhados</option><option value="Protusos">Protusos</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Coluna Cervical</label><select id="pos-lat-cervical" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Normal">Normal</option><option value="Hiperlordose">Hiperlordose</option><option value="Retificada">Retificada</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Coluna Torácica</label><select id="pos-lat-thoracic" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Normal">Normal</option><option value="Hipercifose">Hipercifose</option><option value="Retificada">Retificada</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Coluna Lombar</label><select id="pos-lat-lumbar" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Normal">Normal</option><option value="Hiperlordose">Hiperlordose</option><option value="Retificada">Retificada</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Pelve</label><select id="pos-lat-pelvis" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Neutra">Neutra</option><option value="Anteversão">Anteversão</option><option value="Retroversão">Retroversão</option></select></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Joelhos</label><select id="pos-lat-knees" onchange="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-xl px-3 py-2 text-sm"><option value="Neutro">Neutro</option><option value="Recurvato">Recurvato</option><option value="Flexo">Flexo</option></select></div>
+          </div>
+        </div>
+
+        <div class="mt-5">
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Observações Posturais &amp; Exercícios Corretivos</label>
+          <textarea id="pos-notes" rows="3" oninput="syncFormToState()" placeholder="Ex.: Fortalecer serrátil anterior e romboides, alongar peitoral menor..." class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2.5 text-sm focus:outline-none"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 8: Evolução -->
+    <section id="tab-evolucao" class="tab-panel no-print hidden space-y-6">
+      <div class="bg-surface border border-borderdark rounded-2xl p-5 sm:p-6">
+        <h2 class="text-lg font-bold mb-1">Histórico &amp; Evolução do Aluno</h2>
+        <p class="text-xs text-gray-400 mb-4">Comparativo automático entre todas as avaliações registradas.</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr class="border-b border-borderdark text-xs text-gray-400 uppercase">
+                <th class="py-2.5 px-3">Data</th>
+                <th class="py-2.5 px-3">Protocolo</th>
+                <th class="py-2.5 px-3">Peso</th>
+                <th class="py-2.5 px-3">% Gordura</th>
+                <th class="py-2.5 px-3">Massa Magra</th>
+                <th class="py-2.5 px-3">IMC</th>
+                <th class="py-2.5 px-3">Cintura</th>
+              </tr>
+            </thead>
+            <tbody id="evolution-tbody" class="divide-y divide-borderdark"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 9: Relatório & PDF -->
+    <section id="tab-relatorio" class="tab-panel hidden space-y-6">
+      <div class="no-print bg-surface border border-borderdark rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">Relatório Profissional &amp; Compartilhamento</h2>
+            <p class="text-xs text-gray-400">Imprima em PDF limpo ou copie o resumo pronto para o WhatsApp.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="window.print()" class="px-4 py-2.5 rounded-xl brand-accent-bg text-sm font-bold transition">
+              Imprimir / Salvar PDF
+            </button>
+            <button onclick="copyWhatsAppSummary()" class="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-obsidian text-sm font-bold transition">
+              Copiar para WhatsApp
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-4">
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input type="checkbox" id="report-include-photos" checked onchange="renderReport()" class="accent-emerald-500 w-4 h-4" />
+            Incluir fotos no relatório PDF
+          </label>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input type="checkbox" id="report-include-postural" checked onchange="renderReport()" class="accent-emerald-500 w-4 h-4" />
+            Incluir análise postural no relatório e WhatsApp
+          </label>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Observações &amp; Recomendações do Treinador</label>
+          <textarea id="eval-notes" rows="3" oninput="syncFormToState()" placeholder="Orientações gerais, metas para a próxima reavaliação..." class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2.5 text-sm focus:outline-none"></textarea>
+        </div>
+      </div>
+
+      <div id="report-print-area" class="bg-surface border border-borderdark rounded-2xl overflow-hidden shadow-xl"></div>
+    </section>
+
+    <!-- ABA 10: Minha Marca (White-Label) -->
+    <section id="tab-marca" class="tab-panel no-print hidden space-y-6">
+      <div class="bg-surface border border-borderdark rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-bold">Minha Marca &amp; Identidade Visual</h2>
+            <p class="text-xs text-gray-400">Personalize logotipo, cores, nome e dados profissionais exibidos no app, PDF e WhatsApp.</p>
+          </div>
+          <button onclick="resetBrandDefaults()" class="px-3.5 py-2 rounded-xl bg-panel border border-borderdark text-xs font-semibold transition">
+            Restaurar Padrão
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-panel border border-borderdark rounded-2xl p-4 flex flex-col items-center text-center gap-3">
+            <p class="text-xs font-bold uppercase tracking-wider text-gray-400">Logotipo da Marca</p>
+            <div class="w-28 h-28 rounded-2xl border border-dashed border-borderdark bg-obsidian flex items-center justify-center overflow-hidden">
+              <img id="brand-logo-preview" src="" alt="Preview Logo" class="hidden w-full h-full object-contain bg-white p-1" />
+              <span id="brand-logo-placeholder" class="text-xs text-gray-500 px-2">Sem logo</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="cursor-pointer px-3.5 py-2 rounded-xl brand-accent-bg text-xs font-bold">
+                Carregar Logo
+                <input type="file" accept="image/*" class="hidden" onchange="onBrandLogoUpload(event)" />
+              </label>
+              <button onclick="removeBrandLogo()" class="px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-semibold">Remover</button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Nome da Marca / Título</label>
+              <input id="brand-title" type="text" oninput="syncBrandFromForm()" placeholder="Ex.: Emerson Souza Personal" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Nome Completo</label>
+              <input id="brand-prof-name" type="text" oninput="syncBrandFromForm()" placeholder="Ex.: Emerson Souza" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">CREF</label>
+              <input id="brand-cref" type="text" oninput="syncBrandFromForm()" placeholder="Ex.: CREF 000000-G/RN" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">WhatsApp</label>
+              <input id="brand-phone" type="text" oninput="syncBrandFromForm()" placeholder="(84) 99999-0000" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Instagram</label>
+              <input id="brand-insta" type="text" oninput="syncBrandFromForm()" placeholder="@seuinstagram" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">E-mail</label>
+              <input id="brand-email" type="email" oninput="syncBrandFromForm()" placeholder="contato@seusite.com" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1">Cidade / UF</label>
+              <input id="brand-city" type="text" oninput="syncBrandFromForm()" placeholder="Natal / RN" class="w-full bg-panel border border-borderdark rounded-xl px-3.5 py-2 text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 pt-6 border-t border-borderdark">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h3 class="text-sm font-bold">Paleta de Cores</h3>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="applyThemePreset('darkPro')" class="px-3 py-1.5 rounded-xl bg-panel border border-borderdark text-xs font-semibold">Dark Pro</button>
+              <button onclick="applyThemePreset('graphiteOrange')" class="px-3 py-1.5 rounded-xl bg-panel border border-borderdark text-xs font-semibold">Grafite &amp; Laranja</button>
+              <button onclick="applyThemePreset('emerald')" class="px-3 py-1.5 rounded-xl bg-panel border border-borderdark text-xs font-semibold">Verde Esmeralda</button>
+              <button onclick="applyThemePreset('cleanLight')" class="px-3 py-1.5 rounded-xl bg-panel border border-borderdark text-xs font-semibold">Clean Claro</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <label class="bg-panel border border-borderdark rounded-xl p-3 flex items-center justify-between gap-2 text-xs font-semibold">
+              <span>Fundo</span>
+              <input id="color-bg" type="color" oninput="syncBrandFromForm()" class="w-8 h-8 rounded cursor-pointer bg-transparent border-0" />
+            </label>
+            <label class="bg-panel border border-borderdark rounded-xl p-3 flex items-center justify-between gap-2 text-xs font-semibold">
+              <span>Cartões</span>
+              <input id="color-surface" type="color" oninput="syncBrandFromForm()" class="w-8 h-8 rounded cursor-pointer bg-transparent border-0" />
+            </label>
+            <label class="bg-panel border border-borderdark rounded-xl p-3 flex items-center justify-between gap-2 text-xs font-semibold">
+              <span>Destaque</span>
+              <input id="color-accent" type="color" oninput="syncBrandFromForm()" class="w-8 h-8 rounded cursor-pointer bg-transparent border-0" />
+            </label>
+            <label class="bg-panel border border-borderdark rounded-xl p-3 flex items-center justify-between gap-2 text-xs font-semibold">
+              <span>Texto</span>
+              <input id="color-text" type="color" oninput="syncBrandFromForm()" class="w-8 h-8 rounded cursor-pointer bg-transparent border-0" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Lightbox de Fotos -->
+  <div id="photo-lightbox" onclick="closeLightbox()" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/90 p-4 cursor-zoom-out">
+    <div class="relative max-w-3xl max-h-[90vh]" onclick="event.stopPropagation()">
+      <button onclick="closeLightbox()" class="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-rose-600 text-white font-bold shadow-lg">✕</button>
+      <img id="lightbox-img" src="" alt="Foto ampliada" class="max-h-[85vh] max-w-full rounded-2xl border border-borderdark object-contain bg-black" />
+    </div>
+  </div>
+
+  <!-- Container de Notificações Toast -->
+  <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+  <script>
+    // Chave de armazenamento no localStorage do navegador
+    const STORAGE_KEY = 'apexfit_lab_clean_v2';
+
+    const DEFAULT_BRAND = {
+      title: 'ApexFit Lab',
+      profName: '',
+      cref: '',
+      phone: '',
+      insta: '',
+      email: '',
+      city: '',
+      logo: '',
+      colors: {
+        bg: '#0b0f17',
+        surface: '#111827',
+        panel: '#161f30',
+        border: '#243044',
+        accent: '#10b981',
+        text: '#e5e7eb'
+      }
+    };
+
+    const THEME_PRESETS = {
+      darkPro: { bg: '#0b0f17', surface: '#111827', panel: '#161f30', border: '#243044', accent: '#10b981', text: '#e5e7eb' },
+      graphiteOrange: { bg: '#121212', surface: '#1c1c1c', panel: '#262626', border: '#383838', accent: '#f97316', text: '#f3f4f6' },
+      emerald: { bg: '#061412', surface: '#0b221e', panel: '#11302b', border: '#1d4a42', accent: '#34d399', text: '#ecfdf5' },
+      cleanLight: { bg: '#f1f5f9', surface: '#ffffff', panel: '#f8fafc', border: '#cbd5e1', accent: '#059669', text: '#0f172a' }
+    };
+
+    const PROTOCOL_LABELS = {
+      jp7: 'Pollock 7 Dobras',
+      jp3: 'Pollock 3 Dobras',
+      guedes: 'Guedes 3 Dobras',
+      petroski: 'Petroski 4 Dobras',
+      bio: 'Bioimpedância'
+    };
+
+    const PHOTO_SLOTS = [
+      { key: 'front', label: 'Frente' },
+      { key: 'back', label: 'Costas' },
+      { key: 'right', label: 'Perfil Direito' },
+      { key: 'left', label: 'Perfil Esquerdo' },
+      { key: 'extra', label: 'Extra' }
+    ];
+
+    const BILATERAL_FIELDS = [
+      { label: 'Braço Relaxado', r: 'armRelR', l: 'armRelL' },
+      { label: 'Braço Contraído', r: 'armConR', l: 'armConL' },
+      { label: 'Antebraço', r: 'forearmR', l: 'forearmL' },
+      { label: 'Coxa Proximal', r: 'thighProxR', l: 'thighProxL' },
+      { label: 'Coxa Medial', r: 'thighMedR', l: 'thighMedL' },
+      { label: 'Panturrilha', r: 'calfR', l: 'calfL' }
+    ];
+
+    let appState = {
+      brand: JSON.parse(JSON.stringify(DEFAULT_BRAND)),
+      lastBackupAt: null,
+      selectedStudentId: null,
+      selectedEvalId: null,
+      students: []
+    };
+
+    // Conversão numérica segura para cálculos antropométricos
+    function num(val) {
+      if (val === '' || val === null || val === undefined) return null;
+      const n = parseFloat(val);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function todayISO() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function formatDateBR(iso) {
+      if (!iso) return '--';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function formatDateTimeBR(isoOrDate) {
+      if (!isoOrDate) return 'nenhum ainda';
+      const dt = new Date(isoOrDate);
+      if (Number.isNaN(dt.getTime())) return 'nenhum ainda';
+      return dt.toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    // Atualiza o lembrete visual do último backup JSON na barra superior
+    function renderBackupReminder() {
+      const el = document.getElementById('last-backup-badge');
+      if (!el) return;
+      const formatted = formatDateTimeBR(appState.lastBackupAt);
+      const isOld = !appState.lastBackupAt || (Date.now() - new Date(appState.lastBackupAt).getTime()) > (7 * 24 * 60 * 60 * 1000);
+      el.textContent = appState.lastBackupAt ? `Último backup: ${formatted}` : 'Backup: nenhum ainda';
+      el.className = isOld
+        ? 'px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-[11px] font-semibold text-amber-300'
+        : 'px-2.5 py-1.5 rounded-xl bg-panel border border-borderdark text-[11px] text-gray-300';
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'info'
+          ? 'bg-slate-700 text-white'
+          : 'bg-emerald-500 text-slate-950';
+      el.className = `px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl transition ${colors}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 2800);
+    }
+
+    function createBlankEvaluation(dateStr = todayISO()) {
+      return {
+        id: generateId(),
+        date: dateStr,
+        weight: '',
+        height: '',
+        rhr: '',
+        bp: '',
+        peri: {
+          chest: '', shoulder: '', waist: '', abdomen: '', hip: '',
+          armRelR: '', armRelL: '', armConR: '', armConL: '',
+          forearmR: '', forearmL: '', thighProxR: '', thighProxL: '',
+          thighMedR: '', thighMedL: '', calfR: '', calfL: ''
+        },
+        protocol: 'jp7',
+        sf: { chest: '', axillary: '', triceps: '', subscapular: '', abdomen: '', suprailiac: '', thigh: '', calf: '' },
+        bio: { bf: '', lbm: '', visceral: '' },
+        photos: { front: '', back: '', right: '', left: '', extra: '' },
+        postural: {
+          antHead: 'Alinhada', antShoulders: 'Alinhados', antKnees: 'Neutro', antFeet: 'Neutro',
+          postScapula: 'Alinhadas', postSpine: 'Alinhada', postPelvis: 'Nivelada', postCalcaneus: 'Neutro',
+          latHead: 'Alinhada', latShoulders: 'Alinhados', latCervical: 'Normal',
+          latThoracic: 'Normal', latLumbar: 'Normal', latPelvis: 'Neutra', latKnees: 'Neutro',
+          notes: ''
+        },
+        activityFactor: 1.55,
+        notes: ''
+      };
+    }
+
+    // Popula um aluno de exemplo para facilitar o primeiro teste
+    function seedDefaultData() {
+      const ev1 = createBlankEvaluation('2026-11-10');
+      ev1.weight = 82.0; ev1.height = 176; ev1.rhr = 68; ev1.bp = '120/80';
+      ev1.peri.waist = 88; ev1.peri.hip = 100; ev1.peri.abdomen = 91;
+      ev1.sf = { chest: 12, axillary: 14, triceps: 11, subscapular: 15, abdomen: 22, suprailiac: 18, thigh: 16, calf: 10 };
+      ev1.notes = 'Aluno iniciando fase de recomposição corporal.';
+
+      const ev2 = createBlankEvaluation(todayISO());
+      ev2.weight = 79.4; ev2.height = 176; ev2.rhr = 64; ev2.bp = '118/78';
+      ev2.peri.waist = 84; ev2.peri.hip = 98; ev2.peri.abdomen = 87;
+      ev2.sf = { chest: 10, axillary: 12, triceps: 10, subscapular: 13, abdomen: 18, suprailiac: 15, thigh: 14, calf: 9 };
+      ev2.notes = 'Excelente evolução: redução de medidas abdominais e melhora do condicionamento.';
+
+      const stu = {
+        id: generateId(),
+        name: 'Aluno Exemplo (Carlos Silva)',
+        sex: 'M',
+        age: 29,
+        goal: 'Recomposição Corporal',
+        phone: '(84) 99999-0000',
+        anamnesis: 'Sem lesões graves. Trabalha sentado 8h/dia.',
+        evaluations: [ev1, ev2]
+      };
+
+      appState = {
+        brand: JSON.parse(JSON.stringify(DEFAULT_BRAND)),
+        lastBackupAt: null,
+        selectedStudentId: stu.id,
+        selectedEvalId: ev2.id,
+        students: [stu]
+      };
+      saveStateToStorage();
+    }
+
+    function saveStateToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('Erro ao salvar no localStorage:', e);
+        showToast('Armazenamento cheio. Remova fotos antigas se necessário.', 'error');
+      }
+    }
+
+    function loadStateFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.students) && parsed.students.length > 0) {
+            appState = parsed;
+            if (!appState.brand) appState.brand = JSON.parse(JSON.stringify(DEFAULT_BRAND));
+            if (!appState.selectedStudentId) appState.selectedStudentId = appState.students[0].id;
+            const stu = getSelectedStudent();
+            if (stu && !stu.evaluations.some(e => e.id === appState.selectedEvalId)) {
+              appState.selectedEvalId = stu.evaluations[stu.evaluations.length - 1]?.id || null;
+            }
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Erro ao ler localStorage:', e);
+      }
+      seedDefaultData();
+    }
+
+    function getSelectedStudent() {
+      return appState.students.find(s => s.id === appState.selectedStudentId) || appState.students[0] || null;
+    }
+
+    function getSelectedEvaluation() {
+      const stu = getSelectedStudent();
+      if (!stu) return null;
+      return stu.evaluations.find(e => e.id === appState.selectedEvalId) || stu.evaluations[0] || null;
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`)?.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = active
+          ? 'tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition brand-accent-bg shadow'
+          : 'tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition text-gray-400 hover:text-white hover:bg-panel';
+      });
+
+      if (tabId === 'fotos') renderPhotosTab();
+      if (tabId === 'postural') updatePosturalDeviationsCount();
+      if (tabId === 'evolucao') renderEvolution();
+      if (tabId === 'relatorio') renderReport();
+      if (tabId === 'marca') loadBrandToForm();
+    }
+
+    function renderSelectors() {
+      const stuSel = document.getElementById('select-student');
+      const evSel = document.getElementById('select-eval');
+      stuSel.innerHTML = appState.students.map(s => `<option value="${s.id}">${s.name || 'Sem nome'}</option>`).join('');
+      stuSel.value = appState.selectedStudentId || '';
+
+      const stu = getSelectedStudent();
+      if (stu) {
+        evSel.innerHTML = stu.evaluations.map(e => `<option value="${e.id}">${formatDateBR(e.date)}</option>`).join('');
+        evSel.value = appState.selectedEvalId || '';
+      } else {
+        evSel.innerHTML = '';
+      }
+    }
+
+    function onSelectStudent(id) {
+      appState.selectedStudentId = id;
+      const stu = getSelectedStudent();
+      appState.selectedEvalId = stu?.evaluations[stu.evaluations.length - 1]?.id || null;
+      saveStateToStorage();
+      renderSelectors();
+      loadFormFromState();
+    }
+
+    function onSelectEval(id) {
+      appState.selectedEvalId = id;
+      saveStateToStorage();
+      loadFormFromState();
+    }
+
+    function createNewStudent() {
+      const ev = createBlankEvaluation();
+      const stu = {
+        id: generateId(),
+        name: 'Novo Aluno',
+        sex: 'M',
+        age: '',
+        goal: 'Hipertrofia',
+        phone: '',
+        anamnesis: '',
+        evaluations: [ev]
+      };
+      appState.students.push(stu);
+      appState.selectedStudentId = stu.id;
+      appState.selectedEvalId = ev.id;
+      saveStateToStorage();
+      renderSelectors();
+      loadFormFromState();
+      switchTab('cadastro');
+      showToast('Novo aluno criado!');
+    }
+
+    function deleteCurrentStudent() {
+      if (appState.students.length <= 1) {
+        showToast('É necessário manter pelo menos 1 aluno cadastrado.', 'error');
+        return;
+      }
+      appState.students = appState.students.filter(s => s.id !== appState.selectedStudentId);
+      appState.selectedStudentId = appState.students[0].id;
+      appState.selectedEvalId = appState.students[0].evaluations[0]?.id || null;
+      saveStateToStorage();
+      renderSelectors();
+      loadFormFromState();
+      showToast('Aluno excluído.', 'info');
+    }
+
+    function createNewEvaluation() {
+      const stu = getSelectedStudent();
+      if (!stu) return;
+      const ev = createBlankEvaluation();
+      stu.evaluations.push(ev);
+      appState.selectedEvalId = ev.id;
+      saveStateToStorage();
+      renderSelectors();
+      loadFormFromState();
+      showToast('Nova data de avaliação adicionada!');
+    }
+
+    function deleteCurrentEvaluation() {
+      const stu = getSelectedStudent();
+      if (!stu || stu.evaluations.length <= 1) {
+        showToast('O aluno precisa ter pelo menos 1 avaliação.', 'error');
+        return;
+      }
+      stu.evaluations = stu.evaluations.filter(e => e.id !== appState.selectedEvalId);
+      appState.selectedEvalId = stu.evaluations[stu.evaluations.length - 1].id;
+      saveStateToStorage();
+      renderSelectors();
+      loadFormFromState();
+      showToast('Avaliação removida.', 'info');
+    }
+
+    function buildBilateralGrid() {
+      const wrap = document.getElementById('peri-bilateral-grid');
+      wrap.innerHTML = BILATERAL_FIELDS.map(f => `
+        <div class="bg-panel border border-borderdark rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold">${f.label}</span>
+            <span id="diff-${f.r}" class="text-[11px] font-semibold text-gray-400">Dif: --</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block text-[10px] text-gray-400 mb-0.5">Direito</label><input id="p-${f.r}" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-lg px-2.5 py-1.5 text-sm" /></div>
+            <div><label class="block text-[10px] text-gray-400 mb-0.5">Esquerdo</label><input id="p-${f.l}" type="number" step="0.1" oninput="syncFormToState()" class="w-full bg-obsidian border border-borderdark rounded-lg px-2.5 py-1.5 text-sm" /></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Cálculo de índices de risco, densidade corporal, %GC, massas e TMB/GET
+    function computeMetrics(stu, ev) {
+      const weight = num(ev.weight);
+      const heightCm = num(ev.height);
+      const age = num(stu.age);
+      const sex = stu.sex || 'M';
+      const waist = num(ev.peri?.waist);
+      const hip = num(ev.peri?.hip);
+
+      const bmi = weight && heightCm ? weight / Math.pow(heightCm / 100, 2) : null;
+      const rcq = waist && hip ? waist / hip : null;
+      const rce = waist && heightCm ? waist / heightCm : null;
+
+      const sf = ev.sf || {};
+      const chest = num(sf.chest) || 0;
+      const axillary = num(sf.axillary) || 0;
+      const triceps = num(sf.triceps) || 0;
+      const subscapular = num(sf.subscapular) || 0;
+      const abdomen = num(sf.abdomen) || 0;
+      const suprailiac = num(sf.suprailiac) || 0;
+      const thigh = num(sf.thigh) || 0;
+      const calf = num(sf.calf) || 0;
+
+      const sumAllSf = chest + axillary + triceps + subscapular + abdomen + suprailiac + thigh + calf;
+      let dc = null;
+      let bf = null;
+
+      if (ev.protocol === 'bio') {
+        bf = num(ev.bio?.bf);
+      } else if (ev.protocol === 'jp7' && age) {
+        const s7 = chest + axillary + triceps + subscapular + abdomen + suprailiac + thigh;
+        if (s7 > 0) {
+          dc = sex === 'M'
+            ? 1.112 - 0.00043499 * s7 + 0.00000055 * s7 * s7 - 0.00028826 * age
+            : 1.097 - 0.00046971 * s7 + 0.00000056 * s7 * s7 - 0.00012828 * age;
+        }
+      } else if (ev.protocol === 'jp3' && age) {
+        const s3 = sex === 'M' ? chest + abdomen + thigh : triceps + suprailiac + thigh;
+        if (s3 > 0) {
+          dc = sex === 'M'
+            ? 1.10938 - 0.0008267 * s3 + 0.0000016 * s3 * s3 - 0.0002574 * age
+            : 1.0994921 - 0.0009929 * s3 + 0.0000023 * s3 * s3 - 0.0001392 * age;
+        }
+      } else if (ev.protocol === 'guedes') {
+        const sg = sex === 'M' ? triceps + suprailiac + abdomen : thigh + suprailiac + subscapular;
+        if (sg > 0) {
+          dc = sex === 'M'
+            ? 1.17136 - 0.06706 * Math.log10(sg)
+            : 1.16650 - 0.07063 * Math.log10(sg);
+        }
+      } else if (ev.protocol === 'petroski' && age) {
+        const sp = sex === 'M'
+          ? subscapular + triceps + suprailiac + calf
+          : axillary + suprailiac + thigh + calf;
+        if (sp > 0) {
+          dc = sex === 'M'
+            ? 1.10726863 - 0.00081201 * sp + 0.00000212 * sp * sp - 0.00041761 * age
+            : 1.1954713 - 0.07513507 * Math.log10(sp) - 0.00041072 * age;
+        }
+      }
+
+      if (dc && dc > 0) {
+        bf = (495 / dc) - 450;
+        if (bf < 2) bf = 2;
+        if (bf > 65) bf = 65;
+      }
+
+      const fm = weight && bf != null ? weight * (bf / 100) : null;
+      const lbm = ev.protocol === 'bio' && num(ev.bio?.lbm)
+        ? num(ev.bio.lbm)
+        : (weight && fm != null ? weight - fm : null);
+
+      const act = parseFloat(ev.activityFactor) || 1.55;
+      const bmrMifflin = weight && heightCm && age
+        ? (10 * weight + 6.25 * heightCm - 5 * age + (sex === 'M' ? 5 : -161))
+        : null;
+      const tdeeMifflin = bmrMifflin ? bmrMifflin * act : null;
+      const bmrKatch = lbm ? 370 + 21.6 * lbm : null;
+      const tdeeKatch = bmrKatch ? bmrKatch * act : null;
+
+      return { bmi, rcq, rce, bf, fm, lbm, sumAllSf, bmrMifflin, tdeeMifflin, bmrKatch, tdeeKatch };
+    }
+
+    function classifyBMI(bmi) {
+      if (!bmi) return 'Preencha peso e estatura';
+      if (bmi < 18.5) return 'Abaixo do peso';
+      if (bmi < 25) return 'Eutrofia (Peso normal)';
+      if (bmi < 30) return 'Sobrepeso';
+      if (bmi < 35) return 'Obesidade Grau I';
+      if (bmi < 40) return 'Obesidade Grau II';
+      return 'Obesidade Grau III';
+    }
+
+    function highlightProtocolFields() {
+      const ev = getSelectedEvaluation();
+      const stu = getSelectedStudent();
+      if (!ev || !stu) return;
+      const proto = ev.protocol;
+      const isBio = proto === 'bio';
+
+      document.getElementById('skinfolds-wrap').classList.toggle('hidden', isBio);
+      document.getElementById('bio-wrap').classList.toggle('hidden', !isBio);
+
+      const req = {
+        jp7: ['chest', 'axillary', 'triceps', 'subscapular', 'abdomen', 'suprailiac', 'thigh'],
+        jp3: stu.sex === 'M' ? ['chest', 'abdomen', 'thigh'] : ['triceps', 'suprailiac', 'thigh'],
+        guedes: stu.sex === 'M' ? ['triceps', 'suprailiac', 'abdomen'] : ['thigh', 'suprailiac', 'subscapular'],
+        petroski: stu.sex === 'M' ? ['subscapular', 'triceps', 'suprailiac', 'calf'] : ['axillary', 'suprailiac', 'thigh', 'calf'],
+        bio: []
+      }[proto] || [];
+
+      document.querySelectorAll('[data-sf]').forEach(el => {
+        const key = el.dataset.sf;
+        el.style.opacity = req.includes(key) ? '1' : '0.4';
+      });
+    }
+
+    function updateAllCalculationsUI() {
+      const stu = getSelectedStudent();
+      const ev = getSelectedEvaluation();
+      if (!stu || !ev) return;
+      const m = computeMetrics(stu, ev);
+
+      document.getElementById('kpi-bmi').textContent = m.bmi ? m.bmi.toFixed(1) : '--';
+      document.getElementById('kpi-bmi-class').textContent = classifyBMI(m.bmi);
+      document.getElementById('kpi-rcq').textContent = m.rcq ? m.rcq.toFixed(2) : '--';
+      document.getElementById('kpi-rcq-class').textContent = m.rcq
+        ? (stu.sex === 'M' ? (m.rcq < 0.90 ? 'Risco baixo' : 'Atenção cardiovascular') : (m.rcq < 0.85 ? 'Risco baixo' : 'Atenção cardiovascular'))
+        : 'Preencha cintura e quadril';
+      document.getElementById('kpi-rce').textContent = m.rce ? m.rce.toFixed(2) : '--';
+      document.getElementById('kpi-rce-class').textContent = m.rce ? (m.rce < 0.5 ? 'Dentro do ideal (< 0,50)' : 'Acima do ideal (≥ 0,50)') : 'Ideal: < 0,50';
+
+      document.getElementById('kpi-bf').textContent = m.bf != null ? `${m.bf.toFixed(1)}%` : '--';
+      document.getElementById('kpi-fm').textContent = m.fm != null ? `${m.fm.toFixed(1)} kg` : '--';
+      document.getElementById('kpi-lbm').textContent = m.lbm != null ? `${m.lbm.toFixed(1)} kg` : '--';
+      document.getElementById('kpi-sum-sf').textContent = m.sumAllSf > 0 ? `${m.sumAllSf.toFixed(1)} mm` : '--';
+
+      document.getElementById('kpi-tmb-mifflin').textContent = m.bmrMifflin ? `${Math.round(m.bmrMifflin)} kcal` : '--';
+      document.getElementById('kpi-get-mifflin').textContent = m.tdeeMifflin ? `${Math.round(m.tdeeMifflin)} kcal` : '--';
+      document.getElementById('kpi-tmb-katch').textContent = m.bmrKatch ? `${Math.round(m.bmrKatch)} kcal` : '--';
+      document.getElementById('kpi-get-katch').textContent = m.tdeeKatch ? `${Math.round(m.tdeeKatch)} kcal` : '--';
+
+      BILATERAL_FIELDS.forEach(f => {
+        const vr = num(ev.peri?.[f.r]);
+        const vl = num(ev.peri?.[f.l]);
+        const el = document.getElementById(`diff-${f.r}`);
+        if (el) {
+          el.textContent = (vr && vl) ? `Dif: ${Math.abs(vr - vl).toFixed(1)} cm` : 'Dif: --';
+        }
+      });
+    }
+
+    function loadFormFromState() {
+      const stu = getSelectedStudent();
+      const ev = getSelectedEvaluation();
+      if (!stu || !ev) return;
+
+      document.getElementById('stu-name').value = stu.name || '';
+      document.getElementById('stu-sex').value = stu.sex || 'M';
+      document.getElementById('stu-age').value = stu.age || '';
+      document.getElementById('stu-goal').value = stu.goal || 'Hipertrofia';
+      document.getElementById('stu-phone').value = stu.phone || '';
+      document.getElementById('stu-anamnesis').value = stu.anamnesis || '';
+
+      document.getElementById('eval-date').value = ev.date || todayISO();
+      document.getElementById('eval-weight').value = ev.weight || '';
+      document.getElementById('eval-height').value = ev.height || '';
+      document.getElementById('eval-rhr').value = ev.rhr || '';
+      document.getElementById('eval-bp').value = ev.bp || '';
+
+      ['chest', 'shoulder', 'waist', 'abdomen', 'hip'].forEach(k => {
+        document.getElementById(`p-${k}`).value = ev.peri?.[k] || '';
+      });
+      BILATERAL_FIELDS.forEach(f => {
+        document.getElementById(`p-${f.r}`).value = ev.peri?.[f.r] || '';
+        document.getElementById(`p-${f.l}`).value = ev.peri?.[f.l] || '';
+      });
+
+      document.getElementById('eval-protocol').value = ev.protocol || 'jp7';
+      ['chest', 'axillary', 'triceps', 'subscapular', 'abdomen', 'suprailiac', 'thigh', 'calf'].forEach(k => {
+        document.getElementById(`sf-${k}`).value = ev.sf?.[k] || '';
+      });
+      document.getElementById('bio-bf').value = ev.bio?.bf || '';
+      document.getElementById('bio-lbm').value = ev.bio?.lbm || '';
+      document.getElementById('bio-visceral').value = ev.bio?.visceral || '';
+
+      document.getElementById('meta-activity').value = ev.activityFactor || 1.55;
+      document.getElementById('eval-notes').value = ev.notes || '';
+
+      const p = ev.postural || createBlankEvaluation().postural;
+      document.getElementById('pos-ant-head').value = p.antHead || 'Alinhada';
+      document.getElementById('pos-ant-shoulders').value = p.antShoulders || 'Alinhados';
+      document.getElementById('pos-ant-knees').value = p.antKnees || 'Neutro';
+      document.getElementById('pos-ant-feet').value = p.antFeet || 'Neutro';
+      document.getElementById('pos-post-scapula').value = p.postScapula || 'Alinhadas';
+      document.getElementById('pos-post-spine').value = p.postSpine || 'Alinhada';
+      document.getElementById('pos-post-pelvis').value = p.postPelvis || 'Nivelada';
+      document.getElementById('pos-post-calcaneus').value = p.postCalcaneus || 'Neutro';
+      document.getElementById('pos-lat-head').value = p.latHead || 'Alinhada';
+      document.getElementById('pos-lat-shoulders').value = p.latShoulders || 'Alinhados';
+      document.getElementById('pos-lat-cervical').value = p.latCervical || 'Normal';
+      document.getElementById('pos-lat-thoracic').value = p.latThoracic || 'Normal';
+      document.getElementById('pos-lat-lumbar').value = p.latLumbar || 'Normal';
+      document.getElementById('pos-lat-pelvis').value = p.latPelvis || 'Neutra';
+      document.getElementById('pos-lat-knees').value = p.latKnees || 'Neutro';
+      document.getElementById('pos-notes').value = p.notes || '';
+
+      highlightProtocolFields();
+      updateAllCalculationsUI();
+      updatePosturalDeviationsCount();
+    }
+
+    function syncFormToState() {
+      const stu = getSelectedStudent();
+      const ev = getSelectedEvaluation();
+      if (!stu || !ev) return;
+
+      stu.name = document.getElementById('stu-name').value;
+      stu.sex = document.getElementById('stu-sex').value;
+      stu.age = document.getElementById('stu-age').value;
+      stu.goal = document.getElementById('stu-goal').value;
+      stu.phone = document.getElementById('stu-phone').value;
+      stu.anamnesis = document.getElementById('stu-anamnesis').value;
+
+      ev.date = document.getElementById('eval-date').value;
+      ev.weight = document.getElementById('eval-weight').value;
+      ev.height = document.getElementById('eval-height').value;
+      ev.rhr = document.getElementById('eval-rhr').value;
+      ev.bp = document.getElementById('eval-bp').value;
+
+      ['chest', 'shoulder', 'waist', 'abdomen', 'hip'].forEach(k => {
+        ev.peri[k] = document.getElementById(`p-${k}`).value;
+      });
+      BILATERAL_FIELDS.forEach(f => {
+        ev.peri[f.r] = document.getElementById(`p-${f.r}`).value;
+        ev.peri[f.l] = document.getElementById(`p-${f.l}`).value;
+      });
+
+      ev.protocol = document.getElementById('eval-protocol').value;
+      ['chest', 'axillary', 'triceps', 'subscapular', 'abdomen', 'suprailiac', 'thigh', 'calf'].forEach(k => {
+        ev.sf[k] = document.getElementById(`sf-${k}`).value;
+      });
+      ev.bio = {
+        bf: document.getElementById('bio-bf').value,
+        lbm: document.getElementById('bio-lbm').value,
+        visceral: document.getElementById('bio-visceral').value
+      };
+
+      ev.activityFactor = parseFloat(document.getElementById('meta-activity').value) || 1.55;
+      ev.notes = document.getElementById('eval-notes').value;
+
+      ev.postural = {
+        antHead: document.getElementById('pos-ant-head').value,
+        antShoulders: document.getElementById('pos-ant-shoulders').value,
+        antKnees: document.getElementById('pos-ant-knees').value,
+        antFeet: document.getElementById('pos-ant-feet').value,
+        postScapula: document.getElementById('pos-post-scapula').value,
+        postSpine: document.getElementById('pos-post-spine').value,
+        postPelvis: document.getElementById('pos-post-pelvis').value,
+        postCalcaneus: document.getElementById('pos-post-calcaneus').value,
+        latHead: document.getElementById('pos-lat-head').value,
+        latShoulders: document.getElementById('pos-lat-shoulders').value,
+        latCervical: document.getElementById('pos-lat-cervical').value,
+        latThoracic: document.getElementById('pos-lat-thoracic').value,
+        latLumbar: document.getElementById('pos-lat-lumbar').value,
+        latPelvis: document.getElementById('pos-lat-pelvis').value,
+        latKnees: document.getElementById('pos-lat-knees').value,
+        notes: document.getElementById('pos-notes').value
+      };
+
+      renderSelectors();
+      highlightProtocolFields();
+      updateAllCalculationsUI();
+      updatePosturalDeviationsCount();
+      saveStateToStorage();
+    }
+
+    // Minha Marca (White-Label)
+    function applyBrandToUI() {
+      const b = appState.brand || DEFAULT_BRAND;
+      const c = b.colors || DEFAULT_BRAND.colors;
+      const root = document.documentElement.style;
+      root.setProperty('--brand-bg', c.bg);
+      root.setProperty('--brand-surface', c.surface);
+      root.setProperty('--brand-panel', c.panel || c.surface);
+      root.setProperty('--brand-border', c.border || '#243044');
+      root.setProperty('--brand-accent', c.accent);
+      root.setProperty('--brand-text', c.text);
+
+      document.getElementById('header-brand-title').textContent = b.title || 'ApexFit Lab';
+      document.title = `${b.title || 'ApexFit Lab'} — Terminal de Avaliação Física`;
+
+      const img = document.getElementById('header-logo-img');
+      const fb = document.getElementById('header-logo-fallback');
+      if (b.logo) {
+        img.src = b.logo;
+        img.classList.remove('hidden');
+        fb.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        fb.classList.remove('hidden');
+      }
+    }
+
+    function loadBrandToForm() {
+      const b = appState.brand || DEFAULT_BRAND;
+      const c = b.colors || DEFAULT_BRAND.colors;
+      document.getElementById('brand-title').value = b.title || '';
+      document.getElementById('brand-prof-name').value = b.profName || '';
+      document.getElementById('brand-cref').value = b.cref || '';
+      document.getElementById('brand-phone').value = b.phone || '';
+      document.getElementById('brand-insta').value = b.insta || '';
+      document.getElementById('brand-email').value = b.email || '';
+      document.getElementById('brand-city').value = b.city || '';
+      document.getElementById('color-bg').value = c.bg;
+      document.getElementById('color-surface').value = c.surface;
+      document.getElementById('color-accent').value = c.accent;
+      document.getElementById('color-text').value = c.text;
+
+      const prev = document.getElementById('brand-logo-preview');
+      const ph = document.getElementById('brand-logo-placeholder');
+      if (b.logo) {
+        prev.src = b.logo;
+        prev.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        prev.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+    }
+
+    function syncBrandFromForm() {
+      appState.brand.title = document.getElementById('brand-title').value || 'ApexFit Lab';
+      appState.brand.profName = document.getElementById('brand-prof-name').value;
+      appState.brand.cref = document.getElementById('brand-cref').value;
+      appState.brand.phone = document.getElementById('brand-phone').value;
+      appState.brand.insta = document.getElementById('brand-insta').value;
+      appState.brand.email = document.getElementById('brand-email').value;
+      appState.brand.city = document.getElementById('brand-city').value;
+      appState.brand.colors = {
+        ...appState.brand.colors,
+        bg: document.getElementById('color-bg').value,
+        surface: document.getElementById('color-surface').value,
+        accent: document.getElementById('color-accent').value,
+        text: document.getElementById('color-text').value
+      };
+      applyBrandToUI();
+      saveStateToStorage();
+    }
+
+    function applyThemePreset(name) {
+      if (!THEME_PRESETS[name]) return;
+      appState.brand.colors = { ...THEME_PRESETS[name] };
+      loadBrandToForm();
+      applyBrandToUI();
+      saveStateToStorage();
+      showToast('Tema aplicado!');
+    }
+
+    function resetBrandDefaults() {
+      appState.brand = JSON.parse(JSON.stringify(DEFAULT_BRAND));
+      loadBrandToForm();
+      applyBrandToUI();
+      saveStateToStorage();
+      showToast('Identidade visual restaurada.', 'info');
+    }
+
+    // Compressão de imagens via Canvas para economizar espaço no localStorage
+    function compressImageFile(file, maxWidth = 720, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const ratio = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * ratio);
+            canvas.height = Math.round(img.height * ratio);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function onBrandLogoUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        appState.brand.logo = await compressImageFile(file, 360, 0.85);
+        loadBrandToForm();
+        applyBrandToUI();
+        saveStateToStorage();
+        showToast('Logotipo atualizado!');
+      } catch (e) {
+        showToast('Erro ao carregar logotipo.', 'error');
+      }
+      event.target.value = '';
+    }
+
+    function removeBrandLogo() {
+      appState.brand.logo = '';
+      loadBrandToForm();
+      applyBrandToUI();
+      saveStateToStorage();
+      showToast('Logotipo removido.', 'info');
+    }
+
+    // Fotos da Avaliação & Comparador Antes/Depois
+    function renderPhotosTab() {
+      const stu = getSelectedStudent();
+      const ev = getSelectedEvaluation();
+      if (!stu || !ev) return;
+      if (!ev.photos) ev.photos = { front: '', back: '', right: '', left: '', extra: '' };
+
+      const showGrid = document.getElementById('toggle-postural-grid').checked;
+      document.getElementById('photos-grid').innerHTML = PHOTO_SLOTS.map(slot => {
+        const src = ev.photos[slot.key];
+        return `
+          <div class="bg-panel border border-borderdark rounded-2xl p-3 flex flex-col gap-2">
+            <p class="text-xs font-bold text-center">${slot.label}</p>
+            <div class="relative aspect-[3/4] rounded-xl bg-obsidian border border-dashed border-borderdark overflow-hidden flex items-center justify-center">
+              ${src ? `
+                <img src="${src}" onclick="openLightbox('${src}')" class="w-full h-full object-cover cursor-zoom-in" />
+                ${showGrid ? '<div class="postural-grid-overlay absolute inset-0 pointer-events-none"></div>' : ''}
+              ` : '<span class="text-xs text-gray-500">Sem foto</span>'}
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label class="flex-1 cursor-pointer text-center px-2 py-1.5 rounded-lg brand-accent-bg text-[11px] font-bold">
+                ${src ? 'Trocar' : 'Enviar'}
+                <input type="file" accept="image/*" class="hidden" onchange="onEvalPhotoUpload(event, '${slot.key}')" />
+              </label>
+              ${src ? `<button onclick="deleteEvalPhoto('${slot.key}')" class="px-2 py-1.5 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[11px] font-semibold">Excluir</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const selA = document.getElementById('compare-date-a');
+      const selB = document.getElementById('compare-date-b');
+      const sorted = [...stu.evaluations].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      const opts = sorted.map(e => `<option value="${e.id}">${formatDateBR(e.date)}</option>`).join('');
+      selA.innerHTML = opts;
+      selB.innerHTML = opts;
+      if (sorted.length >= 2) {
+        selA.value = sorted[0].id;
+        selB.value = sorted[sorted.length - 1].id;
+      }
+      renderPhotoComparison();
+    }
+
+    async function onEvalPhotoUpload(event, slotKey) {
+      const file = event.target.files?.[0];
+      const ev = getSelectedEvaluation();
+      if (!file || !ev) return;
+      try {
+        if (!ev.photos) ev.photos = {};
+        ev.photos[slotKey] = await compressImageFile(file, 720, 0.72);
+        saveStateToStorage();
+        renderPhotosTab();
+        showToast('Foto salva!');
+      } catch (e) {
+        showToast('Erro ao processar foto.', 'error');
+      }
+      event.target.value = '';
+    }
+
+    function deleteEvalPhoto(slotKey) {
+      const ev = getSelectedEvaluation();
+      if (!ev || !ev.photos) return;
+      ev.photos[slotKey] = '';
+      saveStateToStorage();
+      renderPhotosTab();
+      showToast('Foto removida.', 'info');
+    }
+
+    function renderPhotoComparison() {
+      const stu = getSelectedStudent();
+      if (!stu) return;
+      const evA = stu.evaluations.find(e => e.id === document.getElementById('compare-date-a').value);
+      const evB = stu.evaluations.find(e => e.id === document.getElementById('compare-date-b').value);
+      const view = document.getElementById('compare-view').value;
+      const card = (ev, label) => {
+        const src = ev?.photos?.[view] || '';
+        return `
+          <div class="bg-panel border border-borderdark rounded-2xl p-3">
+            <p class="text-xs font-bold mb-2 text-center">${label}: ${ev ? formatDateBR(ev.date) : '--'}</p>
+            <div class="aspect-[3/4] rounded-xl bg-obsidian border border-borderdark overflow-hidden flex items-center justify-center">
+              ${src ? `<img src="${src}" onclick="openLightbox('${src}')" class="w-full h-full object-cover cursor-zoom-in" />` : '<span class="text-xs text-gray-500">Sem foto</span>'}
+            </div>
+          </div>
+        `;
+      };
+      document.getElementById('compare-result').innerHTML = card(evA, 'Antes') + card(evB, 'Depois');
+    }
+
+    function openLightbox(src) {
+      document.getElementById('lightbox-img').src = src;
+      const lb = document.getElementById('photo-lightbox');
+      lb.classList.remove('hidden');
+      lb.classList.add('flex');
+    }
+
+    function closeLightbox() {
+      const lb = document.getElementById('photo-lightbox');
+      lb.classList.add('hidden');
+      lb.classList.remove('flex');
+    }
+
+    // Análise Postural
+    function getPosturalDeviations(ev) {
+      const p = ev?.postural;
+      if (!p) return [];
+      const checks = [
+        ['Cabeça (Anterior)', p.antHead, 'Alinhada'],
+        ['Ombros (Anterior)', p.antShoulders, 'Alinhados'],
+        ['Joelhos (Anterior)', p.antKnees, 'Neutro'],
+        ['Pés (Anterior)', p.antFeet, 'Neutro'],
+        ['Escápulas (Posterior)', p.postScapula, 'Alinhadas'],
+        ['Coluna (Posterior)', p.postSpine, 'Alinhada'],
+        ['Pelve (Posterior)', p.postPelvis, 'Nivelada'],
+        ['Calcâneo (Posterior)', p.postCalcaneus, 'Neutro'],
+        ['Cabeça (Lateral)', p.latHead, 'Alinhada'],
+        ['Ombros (Lateral)', p.latShoulders, 'Alinhados'],
+        ['Cervical (Lateral)', p.latCervical, 'Normal'],
+        ['Torácica (Lateral)', p.latThoracic, 'Normal'],
+        ['Lombar (Lateral)', p.latLumbar, 'Normal'],
+        ['Pelve (Lateral)', p.latPelvis, 'Neutra'],
+        ['Joelhos (Lateral)', p.latKnees, 'Neutro']
+      ];
+      return checks.filter(([, val, ok]) => val && val !== ok).map(([label, val]) => `${label}: ${val}`);
+    }
+
+    function updatePosturalDeviationsCount() {
+      const ev = getSelectedEvaluation();
+      const el = document.getElementById('postural-deviations-count');
+      if (!el || !ev) return;
+      const count = getPosturalDeviations(ev).length;
+      el.textContent = `${count} desvio${count === 1 ? '' : 's'} identificado${count === 1 ? '' : 's'}`;
+    }
+
+    // Tabela de Evolução
+    function renderEvolution() {
+      const stu = getSelectedStudent();
+      if (!stu) return;
+      const sorted = [...stu.evaluations].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      document.getElementById('evolution-tbody').innerHTML = sorted.map(e => {
+        const m = computeMetrics(stu, e);
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-semibold">${formatDateBR(e.date)}</td>
+            <td class="py-2.5 px-3 text-xs text-gray-400">${PROTOCOL_LABELS[e.protocol] || e.protocol}</td>
+            <td class="py-2.5 px-3">${e.weight ? e.weight + ' kg' : '--'}</td>
+            <td class="py-2.5 px-3 brand-accent-text font-bold">${m.bf != null ? m.bf.toFixed(1) + '%' : '--'}</td>
+            <td class="py-2.5 px-3">${m.lbm != null ? m.lbm.toFixed(1) + ' kg' : '--'}</td>
+            <td class="py-2.5 px-3">${m.bmi != null ? m.bmi.toFixed(1) : '--'}</td>
+            <td class="py-2.5 px-3">${e.peri?.waist ? e.peri.waist + ' cm' : '--'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Relatório PDF e Resumo WhatsApp
+    function renderReport() {
+      const stu = getSelectedStudent();
+      const ev = getSelectedEvaluation();
+      if (!stu || !ev) return;
+
+      const m = computeMetrics(stu, ev);
+      const b = appState.brand || DEFAULT_BRAND;
+      const profInfo = [b.profName, b.cref, b.phone, b.insta, b.email, b.city].filter(Boolean).join(' • ');
+      const protoLabel = PROTOCOL_LABELS[ev.protocol] || ev.protocol;
+      const includePhotos = document.getElementById('report-include-photos')?.checked ?? true;
+      const includePostural = document.getElementById('report-include-postural')?.checked ?? true;
+      const deviations = getPosturalDeviations(ev);
+      const photosList = PHOTO_SLOTS.map(s => ({ ...s, src: ev.photos?.[s.key] || '' })).filter(x => x.src);
+
+      document.getElementById('report-print-area').innerHTML = `
+        <div class="print-header-bar bg-gradient-to-r from-obsidian via-panel to-obsidian p-6 border-b border-borderdark">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              ${b.logo ? `<img src="${b.logo}" class="w-14 h-14 object-contain rounded-xl bg-white p-1" />` : ''}
+              <div>
+                <p class="text-xs uppercase tracking-widest brand-accent-text font-bold">Relatório de Avaliação Física</p>
+                <h2 class="text-2xl font-extrabold text-white mt-0.5">${b.title || 'ApexFit Lab'}</h2>
+                ${profInfo ? `<p class="text-[11px] text-gray-300 mt-0.5">${profInfo}</p>` : ''}
+              </div>
+            </div>
+            <div class="text-left sm:text-right text-xs text-gray-300 space-y-0.5">
+              <p><strong class="text-white">Aluno:</strong> ${stu.name || '--'}</p>
+              <p><strong class="text-white">Data:</strong> ${formatDateBR(ev.date)} • <strong class="text-white">Objetivo:</strong> ${stu.goal}</p>
+              <p><strong class="text-white">Sexo:</strong> ${stu.sex === 'M' ? 'Masculino' : 'Feminino'} • <strong class="text-white">Idade:</strong> ${stu.age || '--'} anos</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-6 space-y-5">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 page-break-inside-avoid">
+            <div class="print-card bg-panel rounded-xl p-3 border border-borderdark">
+              <p class="text-[11px] text-gray-400">Peso Atual</p>
+              <p class="text-lg font-extrabold">${ev.weight ? ev.weight + ' kg' : '--'}</p>
+            </div>
+            <div class="print-card bg-panel rounded-xl p-3 border border-borderdark">
+              <p class="text-[11px] text-gray-400">% Gordura (${protoLabel})</p>
+              <p class="text-lg font-extrabold">${m.bf != null ? m.bf.toFixed(1) + '%' : '--'}</p>
+            </div>
+            <div class="print-card bg-panel rounded-xl p-3 border border-borderdark">
+              <p class="text-[11px] text-gray-400">Massa Magra</p>
+              <p class="text-lg font-extrabold">${m.lbm != null ? m.lbm.toFixed(1) + ' kg' : '--'}</p>
+            </div>
+            <div class="print-card bg-panel rounded-xl p-3 border border-borderdark">
+              <p class="text-[11px] text-gray-400">IMC</p>
+              <p class="text-lg font-extrabold">${m.bmi != null ? m.bmi.toFixed(1) : '--'}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 page-break-inside-avoid">
+            <div class="print-card bg-panel rounded-xl p-3 border border-borderdark">
+              <p class="text-[11px] text-gray-400">TMB (Mifflin)</p>
+              <p class="text-base font-bold">${m.bmrMifflin ? Math.round(m.bmrMifflin) + ' kcal' : '--'}</p>
+            </div>
+            <div class="print-card bg-panel rounded-xl p-3 border border-borderdark">
+              <p class="text-[11px] text-gray-400">GET Estimado</p>
+              <p class="text-base font-bold">${m.tdeeMifflin ? Math.round(m.tdeeMifflin) + ' kcal' : '--'}</p>
+            </div>
+            <div class="print-card bg-panel rounded-xl p-3 border border-borderdark">
+              <p class="text-[11px] text-gray-400">RCQ</p>
+              <p class="text-base font-bold">${m.rcq ? m.rcq.toFixed(2) : '--'}</p>
+            </div>
+            <div class="print-card bg-panel rounded-xl p-3 border border-borderdark">
+              <p class="text-[11px] text-gray-400">RCE</p>
+              <p class="text-base font-bold">${m.rce ? m.rce.toFixed(2) : '--'}</p>
+            </div>
+          </div>
+
+          ${includePostural ? `
+            <div class="print-card bg-panel rounded-xl p-4 border border-borderdark page-break-inside-avoid">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300 mb-2">Análise Postural</h3>
+              ${deviations.length > 0
+                ? `<ul class="text-xs space-y-1 list-disc pl-4">${deviations.map(d => `<li>${d}</li>`).join('')}</ul>`
+                : `<p class="text-xs brand-accent-text font-semibold">Nenhum desvio postural registrado.</p>`}
+              ${ev.postural?.notes ? `<p class="text-xs text-gray-300 mt-2 whitespace-pre-line"><strong>Obs. Postural:</strong> ${ev.postural.notes}</p>` : ''}
+            </div>
+          ` : ''}
+
+          ${includePhotos && photosList.length > 0 ? `
+            <div class="page-break-inside-avoid">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300 mb-3">Registro Fotográfico</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                ${photosList.map(p => `
+                  <div class="print-card bg-panel rounded-xl p-2 border border-borderdark text-center">
+                    <img src="${p.src}" class="w-full aspect-[3/4] object-cover rounded-lg mb-1" />
+                    <p class="text-[11px] font-semibold">${p.label}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          ${ev.notes ? `
+            <div class="print-card bg-panel rounded-xl p-4 border border-borderdark page-break-inside-avoid">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300 mb-1.5">Observações &amp; Recomendações</h3>
+              <p class="text-sm whitespace-pre-line">${ev.notes}</p>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function copyWhatsAppSummary() {
+      const stu = getSelectedStudent();
+      const ev = getSelectedEvaluation();
+      if (!stu || !ev) return;
+      const m = computeMetrics(stu, ev);
+      const protoLabel = PROTOCOL_LABELS[ev.protocol] || ev.protocol;
+      const lines = [
+        `📊 *AVALIAÇÃO FÍSICA — ${stu.name || 'Aluno'}*`,
+        `📅 Data: ${formatDateBR(ev.date)} | Protocolo: ${protoLabel}`,
+        '',
+        `⚖️ *Peso:* ${ev.weight ? ev.weight + ' kg' : '--'}`,
+        `📉 *% Gordura:* ${m.bf != null ? m.bf.toFixed(1) + '%' : '--'}`,
+        `💪 *Massa Magra:* ${m.lbm != null ? m.lbm.toFixed(1) + ' kg' : '--'}`,
+        `📏 *IMC:* ${m.bmi != null ? m.bmi.toFixed(1) : '--'}`,
+        `⚡ *TMB (Mifflin):* ${m.bmrMifflin ? Math.round(m.bmrMifflin) + ' kcal' : '--'}`,
+        `🔥 *GET Estimado:* ${m.tdeeMifflin ? Math.round(m.tdeeMifflin) + ' kcal' : '--'}`
+      ];
+
+      if (document.getElementById('report-include-postural')?.checked) {
+        const devs = getPosturalDeviations(ev);
+        if (devs.length > 0) {
+          lines.push('', `🧍 *Desvios Posturais:*`, ...devs.map(d => `• ${d}`));
+        }
+      }
+
+      if (ev.notes) lines.push('', `📝 *Observações:* ${ev.notes}`);
+      const b = appState.brand || DEFAULT_BRAND;
+      const footer = [b.profName || b.title, b.cref, b.phone, b.insta].filter(Boolean).join(' | ');
+      lines.push('', `_${footer}_`);
+
+      const ta = document.createElement('textarea');
+      ta.value = lines.join('\n');
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Resumo copiado para o WhatsApp!');
+    }
+
+    // Exportação e Importação de Backup JSON
+    function exportBackupJSON() {
+      appState.lastBackupAt = new Date().toISOString();
+      saveStateToStorage();
+      renderBackupReminder();
+
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `backup-avaliacoes-${todayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado!');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.students)) {
+            appState = parsed;
+            if (!appState.brand) appState.brand = JSON.parse(JSON.stringify(DEFAULT_BRAND));
+            if (!appState.selectedStudentId && appState.students[0]) {
+              appState.selectedStudentId = appState.students[0].id;
+            }
+            const stu = getSelectedStudent();
+            if (stu && !stu.evaluations?.some(ev => ev.id === appState.selectedEvalId)) {
+              appState.selectedEvalId = stu.evaluations?.[stu.evaluations.length - 1]?.id || null;
+            }
+            saveStateToStorage();
+            applyBrandToUI();
+            renderBackupReminder();
+            renderSelectors();
+            loadFormFromState();
+            showToast('Backup importado com sucesso!');
+          } else {
+            showToast('Arquivo JSON inválido.', 'error');
+          }
+        } catch (err) {
+          showToast('Erro ao ler arquivo JSON.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // Inicialização limpa da aplicação
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        buildBilateralGrid();
+        loadStateFromStorage();
+        applyBrandToUI();
+        renderBackupReminder();
+        renderSelectors();
+        loadFormFromState();
+        switchTab('cadastro');
+      } catch (err) {
+        console.error('Erro ao inicializar aplicativo:', err);
+      }
+    });
+  </script>
+</body>
+</html>
